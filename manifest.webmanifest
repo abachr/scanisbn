@@ -1,0 +1,16 @@
+{
+  "name": "Scan ISBN",
+  "short_name": "Scan ISBN",
+  "description": "Scanner les codes-barres de livres et exporter un fichier texte",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f1720",
+  "theme_color": "#12355b",
+  "lang": "fr",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scan ISBN</title>
+<meta name="theme-color" content="#12355b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Scan ISBN">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#0f1720;--panel:#18222e;--line:#2a3746;--ink:#eef2f6;--mute:#93a3b5;--blue:#12355b;--acc:#3d8bfd;--ok:#22b46b;--warn:#f0a020;--err:#e8251a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(84px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--blue)}
+header h1{font-size:19px;margin:0;flex:1}
+.count{background:#fff;color:var(--blue);font-weight:700;border-radius:20px;padding:2px 12px;font-size:15px}
+.cam{position:relative;background:#000;aspect-ratio:4/3;max-height:48vh;width:100%;overflow:hidden}
+.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.aim{position:absolute;left:8%;right:8%;top:32%;bottom:32%;border:3px solid rgba(255,255,255,.85);border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.35);pointer-events:none;transition:border-color .15s}
+.aim::after{content:"";position:absolute;left:4%;right:4%;top:50%;height:2px;background:var(--err);opacity:.8}
+.aim.hit{border-color:var(--ok)}.aim.dup{border-color:var(--warn)}
+.idle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--mute);text-align:center;padding:20px}
+.bar{display:flex;gap:8px;padding:10px 12px;flex-wrap:wrap}
+button{font:inherit;font-weight:600;border:0;border-radius:10px;min-height:46px;padding:0 16px;background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;flex:1}
+button.big{font-size:18px;min-height:56px}
+button:disabled{opacity:.4}
+.status{margin:0 12px;padding:10px 14px;border-radius:10px;background:var(--panel);font-size:15px;min-height:46px;display:flex;align-items:center;gap:10px}
+.status b{font-size:20px;letter-spacing:.5px;font-variant-numeric:tabular-nums}
+.status.ok{background:#11351f}.status.dup{background:#3a2b0c}.status.err{background:#3d1210}
+section{margin:14px 12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+section h2{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:600}
+.row{display:flex;gap:8px}
+input[type=text]{flex:1;font:inherit;font-size:17px;min-height:46px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+label.opt{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px}
+label.opt input{width:22px;height:22px;accent-color:var(--acc)}
+ol{list-style:none;margin:0;padding:0;max-height:none}
+li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+li .n{color:var(--mute);font-size:13px;width:2.8em;text-align:right;font-variant-numeric:tabular-nums}
+li .c{flex:1;font-size:17px;font-variant-numeric:tabular-nums;letter-spacing:.3px}
+li button{min-height:40px;padding:0 12px;color:var(--mute)}
+.empty{color:var(--mute);padding:10px 0;font-size:15px}
+.export{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(15,23,32,.96);border-top:1px solid var(--line);backdrop-filter:blur(8px)}
+.export button{flex:1;padding:0 8px}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#fff;color:#111;padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+.links{display:flex;gap:8px;flex-wrap:wrap}
+li .c small{display:block;color:var(--mute);font-size:13px}
+li .c .inv{color:var(--ink);font-weight:700}
+li .c .noinv{color:var(--warn);font-weight:600}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.sheet{width:100%;max-width:480px;background:var(--panel);border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.sheet .isbn{color:var(--mute);font-size:15px;text-align:center}
+.sheet .isbn b{color:var(--ink);font-size:18px;font-variant-numeric:tabular-nums}
+.sheet .lbl{text-align:center;margin:10px 0 6px;font-weight:600}
+.digits{display:flex;justify-content:center;gap:6px;margin-bottom:8px}
+.digits span{width:44px;height:56px;border-radius:10px;background:var(--bg);border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.digits span.cur{border-color:var(--acc)}
+.kerr{min-height:22px;text-align:center;color:var(--err);font-size:14px;font-weight:600}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.pad button{min-height:58px;font-size:24px}
+.pad .ok{background:var(--ok);border-color:var(--ok);color:#fff;font-size:18px}
+.pad .ok:disabled{opacity:.35}
+.sheet .cancel{width:100%;margin-top:8px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Scan ISBN</h1>
+  <span class="count" id="count">0</span>
+</header>
+
+<div class="cam" id="cam">
+  <video id="video" playsinline muted autoplay></video>
+  <div class="aim" id="aim" hidden></div>
+  <div class="idle" id="idle">
+    <div>Visez le code-barres au dos du livre,<br>bien à plat dans le cadre.</div>
+  </div>
+</div>
+
+<div class="bar">
+  <button class="pri big" id="btnCam">Démarrer la caméra</button>
+  <button id="btnTorch" hidden>Lampe</button>
+  <button id="btnUndo" disabled>Annuler</button>
+</div>
+
+<div class="status" id="status">Prêt.</div>
+
+<section>
+  <h2>Saisie manuelle (code illisible)</h2>
+  <form class="row" id="manual">
+    <input type="text" id="manualInput" inputmode="numeric" autocomplete="off" placeholder="ISBN-13, EAN ou ISBN-10">
+    <button type="submit">Ajouter</button>
+  </form>
+</section>
+
+<section>
+  <h2>Options</h2>
+  <label class="opt"><input type="checkbox" id="optIsbn" checked> ISBN uniquement (codes 978 / 979)</label>
+  <label class="opt"><input type="checkbox" id="optDup"> Autoriser les doublons (plusieurs exemplaires)</label>
+  <label class="opt"><input type="checkbox" id="optSound" checked> Bip et vibration</label>
+</section>
+
+<section>
+  <h2 id="listTitle">Codes scannés</h2>
+  <ol id="list"></ol>
+  <div class="links" style="margin-top:10px">
+    <button id="btnClear">Tout effacer</button>
+  </div>
+</section>
+
+<div class="export">
+  <button class="pri" id="btnDownload">Télécharger</button>
+  <button id="btnShare">Partager</button>
+  <button id="btnCopy">Copier</button>
+</div>
+<div class="toast" id="toast"></div>
+
+<div class="modal" id="modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="invLbl">
+    <div class="isbn">ISBN <b id="mIsbn"></b></div>
+    <div class="lbl" id="invLbl">N° d'inventaire (6 chiffres)</div>
+    <div class="digits" id="digits"></div>
+    <div class="kerr" id="kerr"></div>
+    <div class="pad" id="pad">
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button data-k="del" aria-label="Effacer">⌫</button><button data-k="0">0</button><button data-k="ok" class="ok" id="kOk" disabled>Valider</button>
+    </div>
+    <button class="cancel" id="kCancel">Annuler ce scan</button>
+  </div>
+</div>
+
+<script src="zxing.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = 'scanLivres.codes.v1', OPT = 'scanLivres.opts.v1';
+let codes = [];          // [{c:'978...', t: timestamp}]
+let stream = null, track = null, running = false, timer = 0, torchOn = false;
+let detector = null, zxReader = null;
+let lastRead = '', lastReadAt = 0, lastAccepted = '', lastAcceptedAt = 0;
+const canvas = document.createElement('canvas');
+const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+/* ---------- stockage ---------- */
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(codes)); }catch(e){} }
+function load(){
+  try{ const v = JSON.parse(localStorage.getItem(KEY) || '[]'); if(Array.isArray(v)) codes = v.filter(x => x && typeof x.c === 'string'); }catch(e){}
+  try{ const o = JSON.parse(localStorage.getItem(OPT) || '{}');
+    ['optIsbn','optDup','optSound'].forEach(k => { if(typeof o[k] === 'boolean') $(k).checked = o[k]; });
+  }catch(e){}
+}
+function saveOpts(){ try{ const o={}; ['optIsbn','optDup','optSound'].forEach(k => o[k] = $(k).checked); localStorage.setItem(OPT, JSON.stringify(o)); }catch(e){} }
+
+/* ---------- validation ---------- */
+function eanOk(s){
+  if(!/^\d{8}$|^\d{12,13}$/.test(s)) return false;
+  const d = s.split('').map(Number), chk = d.pop();
+  let sum = 0; d.reverse().forEach((n,i) => sum += n * (i % 2 === 0 ? 3 : 1));
+  return (10 - sum % 10) % 10 === chk;
+}
+function isbn10to13(s){
+  const b = '978' + s.slice(0,9); let sum = 0;
+  for(let i=0;i<12;i++) sum += +b[i] * (i%2 ? 3 : 1);
+  return b + ((10 - sum % 10) % 10);
+}
+function isbn10Ok(s){
+  if(!/^\d{9}[\dX]$/.test(s)) return false;
+  let sum = 0; for(let i=0;i<10;i++) sum += (s[i]==='X' ? 10 : +s[i]) * (10-i);
+  return sum % 11 === 0;
+}
+function normalize(raw){
+  let s = String(raw).toUpperCase().replace(/[^0-9X]/g,'');
+  if(s.length === 10 && isbn10Ok(s)) return isbn10to13(s);
+  if(s.length === 12 && eanOk(s)) s = '0' + s;   // UPC-A -> EAN-13
+  return eanOk(s) ? s : null;
+}
+const isIsbn = s => /^97[89]\d{10}$/.test(s);
+
+/* ---------- retour utilisateur ---------- */
+let actx = null;
+function beep(ok){
+  if(!$('optSound').checked) return;
+  try{
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.value = ok ? 1250 : 380; o.type = 'square';
+    g.gain.setValueAtTime(0.08, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + (ok ? .12 : .3));
+    o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + (ok ? .12 : .3));
+  }catch(e){}
+  try{ navigator.vibrate && navigator.vibrate(ok ? 60 : [60,60,60]); }catch(e){}
+}
+function status(html, cls){ const el = $('status'); el.className = 'status ' + (cls||''); el.innerHTML = html; }
+function flash(cls){ const a = $('aim'); a.classList.add(cls); setTimeout(() => a.classList.remove(cls), 600); }
+let toastT = 0;
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- liste ---------- */
+function render(){
+  $('count').textContent = codes.length;
+  $('listTitle').textContent = codes.length ? `Codes scannés (${codes.length})` : 'Codes scannés';
+  $('btnUndo').disabled = !codes.length;
+  if(!codes.length){ $('list').innerHTML = '<li class="empty">Aucun code pour l’instant.</li>'; return; }
+  $('list').innerHTML = codes.map((x,i) => ({x,i})).reverse().map(({x,i}) =>
+    `<li><span class="n">${i+1}</span><span class="c">${esc(x.c)}<small>Inv. ${x.inv ? `<span class="inv">${esc(x.inv)}</span>` : '<span class="noinv">à saisir</span>'}</small></span><button data-edit="${i}" aria-label="Modifier le n° d'inventaire de ${esc(x.c)}">Modif.</button><button data-del="${i}" aria-label="Supprimer ${esc(x.c)}">Suppr.</button></li>`
+  ).join('');
+}
+function add(code, source){
+  if($('optIsbn').checked && !isIsbn(code)){
+    status(`Ignoré : <b>${esc(code)}</b> n’est pas un ISBN`, 'err'); beep(false); return false;
+  }
+  if(!$('optDup').checked && codes.some(x => x.c === code)){
+    status(`Déjà scanné : <b>${esc(code)}</b>`, 'dup'); beep(false); flash('dup'); return false;
+  }
+  beep(true); flash('hit');
+  openPad({ code, idx: -1 });
+  return true;
+}
+
+/* ---------- pavé n° d'inventaire ---------- */
+let pending = null, buf = '';
+const padOpen = () => !$('modal').hidden;
+function drawPad(){
+  $('digits').innerHTML = Array.from({length:6}, (_,i) =>
+    `<span class="${i === buf.length ? 'cur' : ''}">${buf[i] || ''}</span>`).join('');
+  $('kOk').disabled = buf.length !== 6;
+}
+function openPad(p){
+  pending = p;
+  buf = p.idx >= 0 ? (codes[p.idx].inv || '') : '';
+  $('mIsbn').textContent = p.code;
+  $('kCancel').textContent = p.idx >= 0 ? 'Annuler' : 'Annuler ce scan';
+  $('kerr').textContent = '';
+  drawPad(); $('modal').hidden = false;
+  status(`Saisir le n° d'inventaire de <b>${esc(p.code)}</b>`);
+}
+function closePad(){
+  $('modal').hidden = true;
+  if(pending){ lastAccepted = pending.code; lastAcceptedAt = Date.now(); }
+  pending = null;
+}
+function padKey(k){
+  if(!pending) return;
+  $('kerr').textContent = '';
+  if(k === 'del') buf = buf.slice(0,-1);
+  else if(k === 'ok') return commitPad();
+  else if(/^\d$/.test(k) && buf.length < 6) buf += k;
+  drawPad();
+}
+function commitPad(){
+  if(!/^\d{6}$/.test(buf)) { $('kerr').textContent = 'Il faut exactement 6 chiffres'; return; }
+  const other = codes.findIndex((x,i) => x.inv === buf && i !== pending.idx);
+  if(other >= 0){ $('kerr').textContent = `N° déjà attribué (ligne ${other+1}, ${codes[other].c})`; beep(false); return; }
+  const p = pending;
+  if(p.idx >= 0){ codes[p.idx].inv = buf; status(`Modifié : <b>${esc(p.code)};${buf}</b>`, 'ok'); }
+  else { codes.push({ c: p.code, inv: buf, t: Date.now() }); status(`✔ <b>${esc(p.code)};${buf}</b> &nbsp;(${codes.length})`, 'ok'); }
+  save(); render(); closePad();
+  if(p.manual) $('manualInput').value = '';
+}
+$('pad').onclick = e => { const b = e.target.closest('[data-k]'); if(b) padKey(b.dataset.k); };
+$('kCancel').onclick = () => { const p = pending; closePad(); status(p && p.idx >= 0 ? 'Modification annulée.' : 'Scan annulé (non enregistré).'); };
+document.addEventListener('keydown', e => {
+  if(!padOpen()) return;
+  if(/^\d$/.test(e.key)) padKey(e.key);
+  else if(e.key === 'Backspace') padKey('del');
+  else if(e.key === 'Enter') padKey('ok');
+  else if(e.key === 'Escape') $('kCancel').click();
+  else return;
+  e.preventDefault();
+});
+
+/* ---------- lecture des codes ---------- */
+async function initDetector(){
+  if('BarcodeDetector' in window){
+    try{
+      const f = await BarcodeDetector.getSupportedFormats();
+      if(f.includes('ean_13')) { detector = new BarcodeDetector({ formats: ['ean_13','ean_8','upc_a','upc_e'].filter(x => f.includes(x)) }); return; }
+    }catch(e){}
+  }
+  const Z = window.ZXing;
+  const hints = new Map();
+  hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E]);
+  hints.set(Z.DecodeHintType.TRY_HARDER, true);
+  zxReader = new Z.MultiFormatReader(); zxReader.setHints(hints);
+}
+
+function grabBand(){
+  // On analyse une bande horizontale au centre de l'image (zone du cadre de visée)
+  const v = $('video'), vw = v.videoWidth, vh = v.videoHeight;
+  if(!vw || !vh) return null;
+  const sx = Math.round(vw * .05), sw = vw - 2*sx, sy = Math.round(vh * .25), sh = Math.round(vh * .5);
+  const scale = Math.min(1, 960 / sw);
+  canvas.width = Math.round(sw * scale); canvas.height = Math.round(sh * scale);
+  ctx.drawImage(v, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  return true;
+}
+function zxDecode(){
+  const Z = window.ZXing, w = canvas.width, h = canvas.height;
+  const px = ctx.getImageData(0, 0, w, h).data, lum = new Uint8ClampedArray(w*h);
+  for(let i=0,j=0;i<lum.length;i++,j+=4) lum[i] = (px[j]*77 + px[j+1]*150 + px[j+2]*29) >> 8;
+  try{
+    const bmp = new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.RGBLuminanceSource(lum, w, h)));
+    return zxReader.decode(bmp).getText();
+  }catch(e){ return null; } finally { zxReader.reset(); }
+}
+async function tick(){
+  if(!running) return;
+  let text = null;
+  try{
+    if(!padOpen() && grabBand()){
+      if(detector){ const r = await detector.detect(canvas); if(r.length) text = r[0].rawValue; }
+      else text = zxDecode();
+    }
+  }catch(e){}
+  if(text && !padOpen()) onRead(text);
+  if(running) timer = setTimeout(tick, detector ? 90 : 60);
+}
+function onRead(raw){
+  const code = normalize(raw); if(!code) return;
+  const now = Date.now();
+  // Exige deux lectures identiques consécutives pour éviter les erreurs de lecture
+  if(code !== lastRead || now - lastReadAt > 1200){ lastRead = code; lastReadAt = now; return; }
+  lastReadAt = now;
+  // Pas de nouvel ajout du même livre tant qu'il reste devant la caméra
+  if(code === lastAccepted && now - lastAcceptedAt < 2500){ lastAcceptedAt = now; return; }
+  lastAccepted = code; lastAcceptedAt = now;
+  add(code, 'cam');
+}
+
+/* ---------- caméra ---------- */
+async function startCam(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    status('Caméra indisponible : ouvrez l’appli en https dans Safari ou Chrome.', 'err'); return;
+  }
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({ audio:false, video:{ facingMode:{ ideal:'environment' }, width:{ ideal:1920 }, height:{ ideal:1080 } } });
+  }catch(e){
+    status('Accès caméra refusé. Autorisez la caméra dans les réglages du navigateur.', 'err'); return;
+  }
+  const v = $('video'); v.srcObject = stream; try{ await v.play(); }catch(e){}
+  track = stream.getVideoTracks()[0];
+  try{ // mise au point continue si possible
+    const cap = track.getCapabilities ? track.getCapabilities() : {};
+    if(cap.focusMode && cap.focusMode.includes('continuous')) await track.applyConstraints({ advanced:[{ focusMode:'continuous' }] });
+    $('btnTorch').hidden = !cap.torch;
+  }catch(e){}
+  if(!detector && !zxReader) await initDetector();
+  running = true; $('idle').hidden = true; $('aim').hidden = false;
+  $('btnCam').textContent = 'Arrêter la caméra'; $('btnCam').classList.remove('pri'); $('btnCam').style.flex = '1';
+  status('Visez un code-barres…'); tick();
+}
+function stopCam(){
+  running = false; clearTimeout(timer);
+  if(stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; track = null; torchOn = false;
+  $('video').srcObject = null; $('idle').hidden = false; $('aim').hidden = true; $('btnTorch').hidden = true;
+  $('btnCam').textContent = 'Démarrer la caméra'; $('btnCam').classList.add('pri');
+  status('Caméra arrêtée.');
+}
+
+/* ---------- export ---------- */
+const fileText = () => codes.map(x => x.c + ';' + (x.inv || '')).join('\r\n') + (codes.length ? '\r\n' : '');
+function fileName(){ const d = new Date(), p = n => String(n).padStart(2,'0');
+  return `codes-barres-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}h${p(d.getMinutes())}.txt`; }
+function needCodes(){
+  if(!codes.length){ toast('Aucun code à exporter'); return false; }
+  const miss = codes.filter(x => !x.inv).length;
+  if(miss && !confirm(`${miss} livre(s) sans n° d'inventaire. Exporter quand même ?`)) return false;
+  return true;
+}
+
+$('btnDownload').onclick = () => {
+  if(!needCodes()) return;
+  const url = URL.createObjectURL(new Blob([fileText()], { type:'text/plain;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = fileName();
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast('Fichier téléchargé');
+};
+$('btnShare').onclick = async () => {
+  if(!needCodes()) return;
+  const file = new File([fileText()], fileName(), { type:'text/plain' });
+  try{
+    if(navigator.canShare && navigator.canShare({ files:[file] })) await navigator.share({ files:[file], title:'Codes-barres' });
+    else if(navigator.share) await navigator.share({ title:'Codes-barres', text: fileText() });
+    else toast('Partage non disponible : utilisez Télécharger');
+  }catch(e){ if(e.name !== 'AbortError') toast('Partage impossible : utilisez Télécharger'); }
+};
+$('btnCopy').onclick = async () => {
+  if(!needCodes()) return;
+  try{ await navigator.clipboard.writeText(fileText()); toast(`${codes.length} codes copiés`); }
+  catch(e){ toast('Copie impossible'); }
+};
+
+/* ---------- autres actions ---------- */
+$('btnCam').onclick = () => running ? stopCam() : startCam();
+$('btnTorch').onclick = async () => {
+  if(!track) return;
+  try{ torchOn = !torchOn; await track.applyConstraints({ advanced:[{ torch: torchOn }] }); $('btnTorch').textContent = torchOn ? 'Lampe ✓' : 'Lampe'; }catch(e){ toast('Lampe non disponible'); }
+};
+$('btnUndo').onclick = () => {
+  const x = codes.pop(); if(!x) return; save(); render();
+  if(lastAccepted === x.c) lastAccepted = '';
+  status(`Retiré : <b>${esc(x.c)}</b>`);
+};
+$('list').onclick = e => {
+  const ed = e.target.closest('[data-edit]');
+  if(ed){ const i = +ed.dataset.edit; if(codes[i]) openPad({ code: codes[i].c, idx: i }); return; }
+  const b = e.target.closest('[data-del]'); if(!b) return;
+  const i = +b.dataset.del, x = codes[i]; if(!x) return;
+  codes.splice(i,1); save(); render(); toast(`${x.c} supprimé`);
+};
+$('btnClear').onclick = () => {
+  if(!codes.length) return;
+  if(!confirm(`Effacer les ${codes.length} codes ? Pensez à exporter avant.`)) return;
+  codes = []; save(); render(); status('Liste effacée.');
+};
+$('manual').onsubmit = e => {
+  e.preventDefault();
+  const raw = $('manualInput').value.trim(); if(!raw) return;
+  const code = normalize(raw);
+  if(!code){ status(`Code invalide : <b>${esc(raw)}</b> (vérifiez les chiffres)`, 'err'); beep(false); return; }
+  add(code, 'manual');
+  if(pending) pending.manual = true;
+};
+['optIsbn','optDup','optSound'].forEach(k => $(k).onchange = saveOpts);
+document.addEventListener('visibilitychange', () => { if(document.hidden && running) stopCam(); });
+
+load(); render();
+if(codes.length) status(`${codes.length} livres conservés de la session précédente.`);
+if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
